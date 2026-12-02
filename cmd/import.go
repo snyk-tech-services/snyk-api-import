@@ -240,17 +240,19 @@ func ImportCmd(ctx context.Context, appCfg internal.AppConfig) {
 
 	switch *source {
 	case "bitbucket-cloud":
-		// Get Bitbucket Cloud auth (Basic Auth with username and API token)
-		auth, err := internal.GetBitbucketCloudAuth()
-		if err != nil {
-			logging.Errorf("Error: Failed to get Bitbucket Cloud credentials: %v", err)
-			logging.Errorf("Set BITBUCKET_CLOUD_USERNAME + BITBUCKET_CLOUD_PASSWORD, or BITBUCKET_CLOUD_API_TOKEN, or BITBUCKET_CLOUD_OAUTH_TOKEN")
-			os.Exit(1)
-		}
-		logging.Infof("Using Bitbucket Cloud auth method: %s", auth.Method)
-
 		// If using --workspaces flag, discover and import repos directly
 		if len(workspaces) > 0 {
+			// SCM credentials are only needed to discover repos from workspaces;
+			// --file imports only talk to the Snyk API.
+			// Get Bitbucket Cloud auth (Basic Auth with username and API token)
+			auth, err := internal.GetBitbucketCloudAuth()
+			if err != nil {
+				logging.Errorf("Error: Failed to get Bitbucket Cloud credentials: %v", err)
+				logging.Errorf("Set BITBUCKET_CLOUD_USERNAME + BITBUCKET_CLOUD_PASSWORD, or BITBUCKET_CLOUD_API_TOKEN, or BITBUCKET_CLOUD_OAUTH_TOKEN")
+				os.Exit(1)
+			}
+			logging.Infof("Using Bitbucket Cloud auth method: %s", auth.Method)
+
 			// Get Snyk org ID and integration ID
 			snykToken := os.Getenv("SNYK_TOKEN")
 			orgID := os.Getenv("ORG_ID")
@@ -349,38 +351,40 @@ func ImportCmd(ctx context.Context, appCfg internal.AppConfig) {
 			}
 		}
 	case "bitbucket-cloud-app":
-		clientID := ""
-		clientSecret := ""
-		// Prefer values from the typed AppConfig, then the optional import config file,
-		// and finally fall back to environment variables for backward compatibility.
-		if appCfg.BitbucketAppClientID != "" {
-			clientID = appCfg.BitbucketAppClientID
-		} else if cfg != nil {
-			clientID = cfg.ClientID
-		}
-		if appCfg.BitbucketAppClientSecret != "" {
-			clientSecret = appCfg.BitbucketAppClientSecret
-		} else if cfg != nil {
-			clientSecret = cfg.ClientSecret
-		}
-		if clientID == "" {
-			clientID = os.Getenv("BITBUCKET_APP_CLIENT_ID")
-		}
-		if clientSecret == "" {
-			clientSecret = os.Getenv("BITBUCKET_APP_CLIENT_SECRET")
-		}
-		if clientID == "" || clientSecret == "" {
-			logging.ValidationErrorf("BITBUCKET_APP_CLIENT_ID and BITBUCKET_APP_CLIENT_SECRET env vars or values in config required")
-			os.Exit(1)
-		}
-		token, err := internal.FetchBitbucketAppToken(ctx, clientID, clientSecret)
-		if err != nil {
-			logging.Errorf("Failed to get Bitbucket App token: %v", err)
-			os.Exit(1)
-		}
-
 		// If using --workspaces flag, discover and import repos directly
 		if len(workspaces) > 0 {
+			// SCM credentials are only needed to discover repos from workspaces;
+			// --file imports only talk to the Snyk API.
+			clientID := ""
+			clientSecret := ""
+			// Prefer values from the typed AppConfig, then the optional import config file,
+			// and finally fall back to environment variables for backward compatibility.
+			if appCfg.BitbucketAppClientID != "" {
+				clientID = appCfg.BitbucketAppClientID
+			} else if cfg != nil {
+				clientID = cfg.ClientID
+			}
+			if appCfg.BitbucketAppClientSecret != "" {
+				clientSecret = appCfg.BitbucketAppClientSecret
+			} else if cfg != nil {
+				clientSecret = cfg.ClientSecret
+			}
+			if clientID == "" {
+				clientID = os.Getenv("BITBUCKET_APP_CLIENT_ID")
+			}
+			if clientSecret == "" {
+				clientSecret = os.Getenv("BITBUCKET_APP_CLIENT_SECRET")
+			}
+			if clientID == "" || clientSecret == "" {
+				logging.ValidationErrorf("BITBUCKET_APP_CLIENT_ID and BITBUCKET_APP_CLIENT_SECRET env vars or values in config required")
+				os.Exit(1)
+			}
+			token, err := internal.FetchBitbucketAppToken(ctx, clientID, clientSecret)
+			if err != nil {
+				logging.Errorf("Failed to get Bitbucket App token: %v", err)
+				os.Exit(1)
+			}
+
 			// Get Snyk org ID and integration ID
 			snykToken := os.Getenv("SNYK_TOKEN")
 			orgID := os.Getenv("ORG_ID")
@@ -479,17 +483,19 @@ func ImportCmd(ctx context.Context, appCfg internal.AppConfig) {
 			}
 		}
 	case "github", "github-com", "github-enterprise":
-		// GitHub with Personal Access Token
-		auth, err := internal.GetGitHubAuth()
-		if err != nil {
-			logging.Errorf("Error: Failed to get GitHub credentials: %v", err)
-			logging.Errorf("Set GITHUB_TOKEN environment variable")
-			os.Exit(1)
-		}
-		logging.Infof("Using GitHub authentication (PAT)")
-
 		// If using --workspaces flag, discover and import repos directly
 		if len(workspaces) > 0 {
+			// SCM credentials are only needed to discover repos from workspaces;
+			// --file imports only talk to the Snyk API.
+			// GitHub with Personal Access Token
+			auth, err := internal.GetGitHubAuth()
+			if err != nil {
+				logging.Errorf("Error: Failed to get GitHub credentials: %v", err)
+				logging.Errorf("Set GITHUB_TOKEN environment variable")
+				os.Exit(1)
+			}
+			logging.Infof("Using GitHub authentication (PAT)")
+
 			// Get Snyk org ID and integration ID
 			snykToken := os.Getenv("SNYK_TOKEN")
 			orgID := os.Getenv("ORG_ID")
@@ -593,23 +599,25 @@ func ImportCmd(ctx context.Context, appCfg internal.AppConfig) {
 			}
 		}
 	case "github-cloud-app":
-		// GitHub App with OAuth
-		config, err := internal.GetGitHubAppConfig()
-		if err != nil {
-			logging.Errorf("Error: Failed to get GitHub App config: %v", err)
-			logging.Errorf("Set GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY environment variables")
-			os.Exit(1)
-		}
-
-		token, err := internal.FetchGitHubAppToken(ctx, config)
-		if err != nil {
-			logging.Errorf("Failed to get GitHub App token: %v", err)
-			os.Exit(1)
-		}
-		logging.Infof("Using GitHub App authentication")
-
 		// If using --workspaces flag, discover and import repos directly
 		if len(workspaces) > 0 {
+			// SCM credentials are only needed to discover repos from workspaces;
+			// --file imports only talk to the Snyk API.
+			// GitHub App with OAuth
+			appAuthCfg, err := internal.GetGitHubAppConfig()
+			if err != nil {
+				logging.Errorf("Error: Failed to get GitHub App config: %v", err)
+				logging.Errorf("Set GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY environment variables")
+				os.Exit(1)
+			}
+
+			token, err := internal.FetchGitHubAppToken(ctx, appAuthCfg)
+			if err != nil {
+				logging.Errorf("Failed to get GitHub App token: %v", err)
+				os.Exit(1)
+			}
+			logging.Infof("Using GitHub App authentication")
+
 			// Get Snyk org ID and integration ID
 			snykToken := os.Getenv("SNYK_TOKEN")
 			orgID := os.Getenv("ORG_ID")
@@ -707,17 +715,19 @@ func ImportCmd(ctx context.Context, appCfg internal.AppConfig) {
 			}
 		}
 	case "gitlab":
-		// GitLab with Personal Access Token
-		auth, err := internal.GetGitLabAuth()
-		if err != nil {
-			logging.Errorf("Error: Failed to get GitLab credentials: %v", err)
-			logging.Errorf("Set GITLAB_TOKEN environment variable")
-			os.Exit(1)
-		}
-		logging.Infof("Using GitLab instance: %s", auth.BaseURL)
-
 		// If using --workspaces flag, discover and import repos directly
 		if len(workspaces) > 0 {
+			// SCM credentials are only needed to discover repos from workspaces;
+			// --file imports only talk to the Snyk API.
+			// GitLab with Personal Access Token
+			auth, err := internal.GetGitLabAuth()
+			if err != nil {
+				logging.Errorf("Error: Failed to get GitLab credentials: %v", err)
+				logging.Errorf("Set GITLAB_TOKEN environment variable")
+				os.Exit(1)
+			}
+			logging.Infof("Using GitLab instance: %s", auth.BaseURL)
+
 			// Get Snyk org ID and integration ID
 			snykToken := os.Getenv("SNYK_TOKEN")
 			orgID := os.Getenv("ORG_ID")
@@ -811,17 +821,19 @@ func ImportCmd(ctx context.Context, appCfg internal.AppConfig) {
 			}
 		}
 	case "azure-repos":
-		// Azure DevOps with Personal Access Token
-		auth, err := internal.GetAzureAuth()
-		if err != nil {
-			logging.Errorf("Error: Failed to get Azure DevOps credentials: %v", err)
-			logging.Errorf("Set AZURE_TOKEN environment variable")
-			os.Exit(1)
-		}
-		logging.Infof("Using Azure DevOps instance: %s", auth.BaseURL)
-
 		// If using --workspaces flag, discover and import repos directly
 		if len(workspaces) > 0 {
+			// SCM credentials are only needed to discover repos from workspaces;
+			// --file imports only talk to the Snyk API.
+			// Azure DevOps with Personal Access Token
+			auth, err := internal.GetAzureAuth()
+			if err != nil {
+				logging.Errorf("Error: Failed to get Azure DevOps credentials: %v", err)
+				logging.Errorf("Set AZURE_TOKEN environment variable")
+				os.Exit(1)
+			}
+			logging.Infof("Using Azure DevOps instance: %s", auth.BaseURL)
+
 			// Get Snyk org ID and integration ID
 			snykToken := os.Getenv("SNYK_TOKEN")
 			orgID := os.Getenv("ORG_ID")
